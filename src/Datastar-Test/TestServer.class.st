@@ -50,7 +50,7 @@ TestServer >> handleClockSDK [
         generator := DatastarGenerator on: socketStream.
         
         "Initial state"
-        generator patchElements: '<div id="clock" class="clock">✅ Clock stream connected from Pharo...</div>'.
+        generator patchElements: '<div id="clock" class="clock">Clock stream connected from Pharo...</div>'.
         generator patchSignals: { 
             #counter -> 0. 
             #lastUpdate -> 'Connected...' 
