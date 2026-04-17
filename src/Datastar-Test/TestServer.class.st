@@ -34,25 +34,24 @@ TestServer >> clockPage [
 { #category : 'as yet unclassified' }
 TestServer >> handleClockSDK [
     ^ DatastarSSE streamingResponse: [ :stream |
-        "Initial message"
         stream nextPutAll: (DatastarSSE patchElements: 
-            '<div id="clock" class="clock">✅ Clock stream connected - first tick soon...</div>').
+            '<div id="clock" class="clock">✅ Clock stream connected...</div>').
         stream flush.
         
         [ true ] whileTrue: [
-            | timeHtml |
-            timeHtml := '<div id="clock" class="clock">', DateAndTime now printString, '</div>'.
+            | now |
+            now := DateAndTime now.
             
-            stream nextPutAll: (DatastarSSE patchElements: timeHtml).
+            stream nextPutAll: (DatastarSSE patchElements: 
+                '<div id="clock" class="clock">', now printString, '</div>').
             
+            "Explicit clean dictionary"
             stream nextPutAll: (DatastarSSE patchSignals: {
-                #counter -> (DateAndTime now asSeconds \\ 100).
-                #lastUpdate -> DateAndTime now asString
+                #counter    -> (now asSeconds \\ 100).
+                #lastUpdate -> now printString
             } asDictionary).
             
-            "Heartbeat"
             stream nextPutAll: ': keep-alive'; nextPutAll: String crlf; nextPutAll: String crlf.
-            
             stream flush.
             (Delay forSeconds: 1) wait.
         ] ]
