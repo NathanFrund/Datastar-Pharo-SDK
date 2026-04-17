@@ -9,8 +9,8 @@ Class {
 }
 
 { #category : 'as yet unclassified' }
-TestServer >> clockPage [
-    ^ ZnResponse ok: (ZnEntity html: '<!DOCTYPE html>
+TestServer >> clockDemoHtml [
+    ^ '<!DOCTYPE html>
 <html>
 <head>
     <title>Datastar Clock Demo</title>
@@ -21,38 +21,53 @@ TestServer >> clockPage [
         .counter { font-size: 2em; color: #ff6b6b; }
     </style>
 </head>
-<body data-signals="{ &quot;counter&quot;: 0, &quot;lastUpdate&quot;: &quot;&quot; }">
+<body data-signals="{&quot;counter&quot;: 0, &quot;lastUpdate&quot;: &quot;&quot;}">
     <h1>Datastar Clock + Counter Demo</h1>
     <div id="clock" class="clock">Waiting for updates...</div>
     <div class="counter">Counter: <span data-text="$.counter"></span></div>
     <div>Last update: <span data-text="$.lastUpdate"></span></div>
     <button data-on:click="@get(''/updates-clock'')">Start Clock Stream</button>
+
+<script>
+    document.addEventListener(''datastar-signal'', (e) => {
+        console.log(''Signal received:'', e.detail);
+    });
+</script>
+
 </body>
-</html>')
+</html>'
+]
+
+{ #category : 'as yet unclassified' }
+TestServer >> clockPage [
+    ^ ZnResponse ok: (ZnEntity html: self clockDemoHtml)
 ]
 
 { #category : 'as yet unclassified' }
 TestServer >> handleClockSDK [
-    ^ DatastarSSE streamingResponse: [ :stream |
-        stream nextPutAll: (DatastarSSE patchElements: 
-            '<div id="clock" class="clock">✅ Clock stream connected...</div>').
-        stream flush.
+    ^ DatastarSSE streamingResponse: [ :socketStream |
+        | generator now |
+        generator := DatastarGenerator on: socketStream.
+        
+        "Initial state"
+        generator patchElements: '<div id="clock" class="clock">✅ Clock stream connected from Pharo...</div>'.
+        generator patchSignals: { 
+            #counter -> 0. 
+            #lastUpdate -> 'Connected...' 
+        }.
         
         [ true ] whileTrue: [
-            | now |
             now := DateAndTime now.
             
-            stream nextPutAll: (DatastarSSE patchElements: 
-                '<div id="clock" class="clock">', now printString, '</div>').
+            generator patchElements: 
+                '<div id="clock" class="clock">', now printString, '</div>'.
             
-            "Explicit clean dictionary"
-            stream nextPutAll: (DatastarSSE patchSignals: {
+            generator patchSignals: { 
                 #counter    -> (now asSeconds \\ 100).
-                #lastUpdate -> now printString
-            } asDictionary).
+                #lastUpdate -> now printString 
+            } asDictionary.
             
-            stream nextPutAll: ': keep-alive'; nextPutAll: String crlf; nextPutAll: String crlf.
-            stream flush.
+            generator keepAlive.
             (Delay forSeconds: 1) wait.
         ] ]
 ]
