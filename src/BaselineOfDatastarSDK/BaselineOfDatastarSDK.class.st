@@ -11,8 +11,7 @@ BaselineOfDatastarSDK >> baseline: spec [
 	<baseline>
 	spec for: #common do: [ "Dependencies"
 			spec baseline: 'ZincHTTPComponents' with: [
-					spec repository: 'github://svenvc/zinc/repository'.
-					spec version: #stable ].
+					spec repository: 'github://svenvc/zinc/repository'].
 
 			"Packages"
 			spec
