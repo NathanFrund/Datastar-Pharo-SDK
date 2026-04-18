@@ -17,7 +17,7 @@ To install the Datastar SDK, execute the following Metacello script in your Phar
 ```smalltalk
 Metacello new
     baseline: 'DatastarSDK';
-repository: 'github://NathanFrund/Datastar-Pharo-SDK:main';
+repository: 'github://NathanFrund/Datastar-Pharo-SDK:main/src';
     load.
 ```
 
