@@ -36,22 +36,24 @@ DatastarSSE class >> executeScript: jsCode autoRemove: autoRemove [
 
 { #category : 'execute-script' }
 DatastarSSE class >> executeScript: jsCode options: optionsDict [
-	"Execute JavaScript via patchElements as per official spec"
-	| scriptHtml effect attrs |
-	effect := (optionsDict at: #autoRemove ifAbsent: [true])
-		ifTrue: [ ' data-effect="el.remove()"' ]
-		ifFalse: [ '' ].
-	
-	attrs := (optionsDict at: #attributes ifAbsent: [#()]) 
-		inject: '' into: [ :s :attr | s , ' ' , attr ].
-	
-	scriptHtml := '<script type="application/javascript"', effect, attrs, '>', jsCode, '</script>'.
-	
-	^ self patchElements: scriptHtml
-		options: ({
-			#mode -> 'append'.
-			#selector -> 'body'
-		} asDictionary merge: optionsDict)
+    "Execute JavaScript via patchElements as per official spec"
+    | scriptHtml effect attrs |
+    effect := (optionsDict at: #autoRemove ifAbsent: [ true ])
+        ifTrue: [ ' data-effect="el.remove()"' ]
+        ifFalse: [ '' ].
+    
+    attrs := (optionsDict at: #attributes ifAbsent: [ #() ]) 
+        inject: '' into: [ :s :attr | s , ' ' , attr ].
+    
+    scriptHtml := '<script type="application/javascript"', effect, attrs, '>', jsCode, '</script>'.
+    
+    "Build options with defaults, then override"
+    ^ self patchElements: scriptHtml
+        options: { 
+            #mode -> 'append'. 
+            #selector -> 'body'.
+            #autoRemove -> (optionsDict at: #autoRemove ifAbsent: [ true ]).
+            #attributes -> (optionsDict at: #attributes ifAbsent: [ #() ]) } asDictionary
 ]
 
 { #category : 'patch-elements' }
@@ -96,9 +98,9 @@ DatastarSSE class >> patchElements: htmlFragment options: aDictionary [
 		lines add: 'namespace ', namespace ].
 	
 	"Elements lines - omitted for remove mode"
-	(mode ~= 'remove' and: [ htmlFragment isNotNil and: [ htmlFragment isNotEmpty ] ]) ifTrue: [
-		htmlFragment linesDo: [ :line |
-			lines add: 'elements ', line ] ].
+	(mode ~= 'remove' and: [ htmlFragment notNil and: [ htmlFragment notEmpty ] ]) ifTrue: [
+    htmlFragment linesDo: [ :line |
+        lines add: 'elements ', line ] ].
 	
 	^ self sendEvent: 'datastar-patch-elements'
 		withDataLines: lines
@@ -170,7 +172,7 @@ DatastarSSE class >> readSignalsFrom: aZnRequest [
 { #category : 'patch-elements' }
 DatastarSSE class >> removeElements: selector [
 	"Convenience for removing elements by CSS selector"
-	^ self patchElements: nil
+	^ self patchElements: ''
 		options: (Dictionary with: #mode -> 'remove' with: #selector -> selector)
 ]
 

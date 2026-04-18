@@ -33,21 +33,38 @@ DatastarGenerator >> executeScript: jsCode [
 
 { #category : 'public api' }
 DatastarGenerator >> executeScript: jsCode options: optionsDict [
-	| scriptHtml effect attrs |
-	effect := (optionsDict at: #autoRemove ifAbsent: [true])
-		ifTrue: [ ' data-effect="el.remove()"' ]
-		ifFalse: [ '' ].
-	
-	attrs := (optionsDict at: #attributes ifAbsent: [#()]) 
-		inject: '' into: [ :s :attr | s , ' ' , attr ].
-	
-	scriptHtml := '<script type="application/javascript"', effect, attrs, '>', jsCode, '</script>'.
-	
-	self patchElements: scriptHtml 
-		options: ({
-			#mode -> 'append'.
-			#selector -> 'body'
-		} asDictionary merge: optionsDict)
+    | scriptHtml effect attrs mergedOptions |
+    effect := (optionsDict at: #autoRemove ifAbsent: [ true ])
+        ifTrue: [ ' data-effect="el.remove()"' ]
+        ifFalse: [ '' ].
+    
+    attrs := (optionsDict at: #attributes ifAbsent: [ #() ]) 
+        inject: '' into: [ :s :attr | s , ' ' , attr ].
+    
+    scriptHtml := '<script type="application/javascript"', effect, attrs, '>', jsCode, '</script>'.
+    
+    "Merge dictionaries using , operator"
+    mergedOptions := { 
+        #mode -> 'append'. 
+        #selector -> 'body' 
+    } asDictionary , optionsDict.
+    
+    self patchElements: scriptHtml options: mergedOptions
+]
+
+{ #category : 'handling' }
+DatastarGenerator >> handleDisconnect: ex [
+    "Called when client disconnects"
+    Transcript show: 'SSE client disconnected: ', ex description; cr.
+    "Don't re-raise - just exit gracefully"
+]
+
+{ #category : 'handling' }
+DatastarGenerator >> handleSocketError: ex [
+    "Called on socket errors"
+    Transcript show: 'Socket error: ', ex description; cr.
+    "Attempt to recover or close cleanly"
+    [ stream close ] on: Error do: [ ].
 ]
 
 { #category : 'public api' }
@@ -58,33 +75,39 @@ DatastarGenerator >> keepAlive [
 
 { #category : 'public api' }
 DatastarGenerator >> patchElements: htmlFragment [
-	^ self patchElements: htmlFragment options: Dictionary new
+    self safeWrite: [
+        self patchElements: htmlFragment options: Dictionary new ]
 ]
 
 { #category : 'public api' }
 DatastarGenerator >> patchElements: htmlFragment options: aDictionary [
-	| lines |
-	lines := OrderedCollection new.
-	
-	(aDictionary at: #selector ifAbsent: [nil]) ifNotNil: [ :sel |
-		lines add: 'selector ', sel ].
-	
-	(aDictionary at: #mode ifAbsent: ['outer']) ~= 'outer' ifTrue: [ :m |
-		lines add: 'mode ', m ].
-	
-	(aDictionary at: #useViewTransition ifAbsent: [false]) ifTrue: [
-		lines add: 'useViewTransition true' ].
-	
-	(aDictionary at: #namespace ifAbsent: ['html']) ~= 'html' ifTrue: [ :ns |
-		lines add: 'namespace ', ns ].
-	
-	(htmlFragment isNotNil and: [ htmlFragment isNotEmpty ]) ifTrue: [
-		htmlFragment linesDo: [ :line |
-			lines add: 'elements ', line ] ].
-	
-	self sendEvent: 'datastar-patch-elements' 
-		withDataLines: lines 
-		options: aDictionary
+    | lines mode namespace selector |
+    lines := OrderedCollection new.
+    
+    "Optional selector"
+    selector := aDictionary at: #selector ifAbsent: [ nil ].
+    selector ifNotNil: [ lines add: 'selector ', selector ].
+    
+    "Mode (default outer)"
+    mode := aDictionary at: #mode ifAbsent: [ 'outer' ].
+    mode ~= 'outer' ifTrue: [ lines add: 'mode ', mode ].
+    
+    "View transition"
+    (aDictionary at: #useViewTransition ifAbsent: [ false ]) ifTrue: [
+        lines add: 'useViewTransition true' ].
+    
+    "Namespace (default html)"
+    namespace := aDictionary at: #namespace ifAbsent: [ 'html' ].
+    namespace ~= 'html' ifTrue: [ lines add: 'namespace ', namespace ].
+    
+    "Elements lines - omitted for remove mode"
+    (mode ~= 'remove' and: [ htmlFragment notNil and: [ htmlFragment notEmpty ] ]) ifTrue: [
+        htmlFragment linesDo: [ :line |
+            lines add: 'elements ', line ] ].
+    
+    self sendEvent: 'datastar-patch-elements' 
+        withDataLines: lines 
+        options: aDictionary
 ]
 
 { #category : 'public api' }
@@ -105,6 +128,16 @@ DatastarGenerator >> patchSignals: signals options: optionsDict [
 DatastarGenerator >> removeElements: selector [
 	self patchElements: nil 
 		options: (Dictionary with: #mode -> 'remove' with: #selector -> selector)
+]
+
+{ #category : 'error handling' }
+DatastarGenerator >> safeWrite: aBlock [
+    "Write with error handling"
+    [ aBlock value ]
+        on: ConnectionClosed, SocketError, Error
+        do: [ :ex |
+            self handleDisconnect: ex.
+            ^ self ]
 ]
 
 { #category : 'core' }

@@ -8,7 +8,7 @@ Class {
 	#package : 'Datastar-Test'
 }
 
-{ #category : 'as yet unclassified' }
+{ #category : 'demos' }
 TestServer >> clockDemoHtml [
     ^ '<!DOCTYPE html>
 <html>
@@ -38,41 +38,34 @@ TestServer >> clockDemoHtml [
 </html>'
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'demos' }
 TestServer >> clockPage [
     ^ ZnResponse ok: (ZnEntity html: self clockDemoHtml)
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'handler' }
 TestServer >> handleClockSDK [
     ^ DatastarSSE streamingResponse: [ :socketStream |
-        | generator now |
+        | generator |
         generator := DatastarGenerator on: socketStream.
+
+	generator executeScript: 'console.log("Pharo SSE stream connected at ", new Date().toISOString())'.
         
-        "Initial state"
-        generator patchElements: '<div id="clock" class="clock">Clock stream connected from Pharo...</div>'.
-        generator patchSignals: { 
-            #counter -> 0. 
-            #lastUpdate -> 'Connected...' 
-        }.
-        
-        [ true ] whileTrue: [
+        "Use server state to control loop"
+        [ server notNil and: [ server isRunning ] ] whileTrue: [
+            | now |
             now := DateAndTime now.
             
-            generator patchElements: 
-                '<div id="clock" class="clock">', now printString, '</div>'.
-            
-            generator patchSignals: { 
-                #counter    -> (now asSeconds \\ 100).
-                #lastUpdate -> now printString 
-            } asDictionary.
-            
+            generator patchElements: '<div class="clock" id="clock">', now printString, '</div>'.
+            generator patchSignals: { #counter -> (now asSeconds \\ 100). #lastUpdate -> now printString } asDictionary.
             generator keepAlive.
+            
             (Delay forSeconds: 1) wait.
-        ] ]
+        ]
+    ]
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'handler' }
 TestServer >> handleRequest: request [
     | path |
     path := request uri pathPrintString.
